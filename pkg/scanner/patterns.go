@@ -13,8 +13,6 @@ import (
 	"sync"
 	"time"
 
-	blconfig "github.com/betterleaks/betterleaks/config"
-
 	"github.com/leaktk/leaktk/internal/betterleaks"
 	"github.com/leaktk/leaktk/internal/fs"
 	"github.com/leaktk/leaktk/pkg/config"
@@ -27,7 +25,7 @@ type Patterns struct {
 	client             *http.Client
 	config             *config.Patterns
 	gitleaksConfigHash [32]byte
-	gitleaksConfig     *blconfig.Config
+	gitleaksConfig     *betterleaks.Config
 	mutex              sync.Mutex
 }
 
@@ -107,7 +105,7 @@ func (p *Patterns) Refresh(ctx context.Context) error {
 	return p.refreshGitleaks(ctx)
 }
 
-func (p *Patterns) parseGitleaksConfig(rawConfig string) (*blconfig.Config, error) {
+func (p *Patterns) parseGitleaksConfig(rawConfig string) (*betterleaks.Config, error) {
 	c, err := betterleaks.ParseConfig([]byte(rawConfig))
 
 	if err != nil {
@@ -193,7 +191,7 @@ func (p *Patterns) refreshGitleaks(ctx context.Context) error {
 }
 
 // Gitleaks returns a Gitleaks config object if it's able to
-func (p *Patterns) Gitleaks(ctx context.Context) (*blconfig.Config, error) {
+func (p *Patterns) Gitleaks(ctx context.Context) (*betterleaks.Config, error) {
 	// Lock since this updates the value of p.gitleaksConfig on the fly
 	// and updates files on the filesystem
 	p.mutex.Lock()
