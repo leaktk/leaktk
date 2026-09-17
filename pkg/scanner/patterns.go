@@ -108,7 +108,7 @@ func (p *Patterns) Refresh(ctx context.Context) error {
 }
 
 func (p *Patterns) parseGitleaksConfig(rawConfig string) (*blconfig.Config, error) {
-	c, err := betterleaks.ParseConfig(rawConfig)
+	c, err := betterleaks.ParseConfig([]byte(rawConfig))
 
 	if err != nil {
 		return p.gitleaksConfig, err
