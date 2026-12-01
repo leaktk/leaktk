@@ -42,7 +42,8 @@ build:
 format:
 	if command -v goimports > /dev/null; then goimports -local $(MODULE) -l -w .; else go fmt ./...; fi
 	go mod tidy
-	find . -type f \( -name '*.md' -or -name '*.go' -or -name '*.yaml' -or -name Makefile -or -path './hack/*' \) | xargs sed -i 's/[ \t]*$$//g'
+	find . -type f \( -name '*.md' -o -name '*.go' -o -name '*.yaml' -o -name Makefile -o -path './hack/*' \) -exec sed -i.bak 's/[[:blank:]]*$$//' {} +
+	find . -name '*.bak' -delete
 
 test: format vet lint
 	go test -race $(MODULE) ./...
