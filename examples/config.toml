@@ -43,7 +43,8 @@ refresh_after = 43200 # 12 hours
 # unless you have a special use case
 # [scanner.patterns.gitleaks]
 # config_path = where to store the config
-# version = which version of the config to fetch
+# Use a single file name for the pattern version.
+# version = "8.27.0"
 
 [scanner.patterns.server]
 # This defines the auth bearer token sent to the server.

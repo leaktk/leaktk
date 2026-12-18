@@ -58,6 +58,17 @@ func TestPatternsFetchGitleaksConfig(t *testing.T) {
 		assert.Contains(t, rawConfig, "test-rule")
 	})
 
+	t.Run("InvalidVersion", func(t *testing.T) {
+		cfg := config.DefaultConfig()
+		cfg.Scanner.Patterns.Server.URL = ts.URL
+		p := NewPatterns(&cfg.Scanner.Patterns, ts.Client())
+		for _, version := range []string{"", ".", "..", "../other", `a\b`} {
+			cfg.Scanner.Patterns.Gitleaks.Version = version
+			_, err := p.fetchGitleaksConfig(ctx)
+			require.ErrorContains(t, err, "invalid gitleaks pattern version")
+		}
+	})
+
 	t.Run("Filter", func(t *testing.T) {
 		tempDir := t.TempDir()
 

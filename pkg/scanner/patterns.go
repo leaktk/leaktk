@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,8 +42,13 @@ func NewPatterns(cfg *config.Patterns, client *http.Client) *Patterns {
 
 func (p *Patterns) fetchGitleaksConfig(ctx context.Context) (string, error) {
 	logger.Info("fetching gitleaks patterns")
+	version := p.config.Gitleaks.Version
+	if version == "" || version == "." || version == ".." || strings.ContainsAny(version, `/\`) {
+		return "", fmt.Errorf("invalid gitleaks pattern version: %q", version)
+	}
+
 	patternURL, err := url.JoinPath(
-		p.config.Server.URL, "patterns", "gitleaks", p.config.Gitleaks.Version,
+		p.config.Server.URL, "patterns", "gitleaks", url.PathEscape(version),
 	)
 
 	logger.Debug("patterns url: url=%q", patternURL)
