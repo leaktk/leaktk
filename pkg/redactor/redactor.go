@@ -25,28 +25,28 @@ func NewRedactor(cfg *config.Config) *Redactor {
 	}
 }
 
+// Betterleaks counts columns from byte zero on the first line and from
+// the preceding newline byte on each subsequent line.
 func computeLineOffsets(s string) []int {
 	offsets := []int{0}
-	offset := 1
-	n := len(s)
-	for offset < n {
+	for offset := 0; offset < len(s); {
 		i := strings.IndexByte(s[offset:], '\n')
 		if i < 0 {
 			break
 		}
+		offsets = append(offsets, offset+i)
 		offset += i + 1
-		offsets = append(offsets, offset)
 	}
 
 	return offsets
 }
 
-func positionToOffset(lineStarts []int, line, column int) int {
-	if line <= 0 || line > len(lineStarts) {
+func positionToOffset(lineOffsets []int, line, column int) int {
+	if line <= 0 || line > len(lineOffsets) {
 		return 0
 	}
 
-	return lineStarts[line-1] + (column - 1)
+	return lineOffsets[line-1] + (column - 1)
 }
 
 func mergeSpans(spans []Span) []Span {
@@ -82,13 +82,13 @@ func (r *Redactor) RedactText(resource string, response *proto.Response) (string
 		return resource, nil
 	}
 
-	lineStarts := computeLineOffsets(resource)
+	lineOffsets := computeLineOffsets(resource)
 
 	spans := make([]Span, 0, len(response.Results))
 
 	for _, result := range response.Results {
-		start := positionToOffset(lineStarts, result.Location.Start.Line, result.Location.Start.Column)
-		end := positionToOffset(lineStarts, result.Location.End.Line, result.Location.End.Column) + 1
+		start := positionToOffset(lineOffsets, result.Location.Start.Line, result.Location.Start.Column)
+		end := positionToOffset(lineOffsets, result.Location.End.Line, result.Location.End.Column) + 1
 
 		if start < 0 {
 			start = 0

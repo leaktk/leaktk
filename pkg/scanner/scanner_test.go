@@ -4,14 +4,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
+	"github.com/betterleaks/betterleaks/detect"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/leaktk/leaktk/internal/betterleaks"
 	"github.com/leaktk/leaktk/pkg/config"
 	"github.com/leaktk/leaktk/pkg/proto"
+	"github.com/leaktk/leaktk/pkg/redactor"
 )
 
 func TestScanner(t *testing.T) {
@@ -182,4 +186,40 @@ func TestScanner(t *testing.T) {
 			assert.Equal(t, tt.expectedScanDepth, actualScanDepth, "scanDepth")
 		}
 	})
+}
+
+func TestRedactTextLocations(t *testing.T) {
+	cfg, err := betterleaks.ParseConfig(`
+[[rules]]
+id = "fake"
+regex = 'FAKE[0-9]{4}'
+`)
+	require.NoError(t, err)
+
+	r := redactor.Redactor{RedactionWord: "[MASK]"}
+	for _, tt := range []struct {
+		name, input, want string
+	}{
+		{"first line", "FAKE1111!", "[MASK]!"},
+		{"second line", "abc\nFAKE1111!", "abc\n[MASK]!"},
+		{"leading newline", "\nFAKE1111!", "\n[MASK]!"},
+		{"blank lines", "\n\nFAKE1111!\n", "\n\n[MASK]!\n"},
+		{"CRLF and UTF-8", "abc\r\né FAKE1111!", "abc\r\né [MASK]!"},
+		{"multiple lines", "FAKE1111!\nxFAKE2222!\nFAKE3333", "[MASK]!\nx[MASK]!\n[MASK]"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			req := &proto.Request{Kind: proto.TextRequestKind, Resource: tt.input}
+			detector := detect.NewDetectorContext(t.Context(), *cfg)
+			findings, err := betterleaks.ScanReader(t.Context(), detector, strings.NewReader(tt.input))
+			require.NoError(t, err)
+
+			response := &proto.Response{}
+			for i := range findings {
+				response.Results = append(response.Results, findingToResult(req, &findings[i]))
+			}
+			got, err := r.RedactText(tt.input, response)
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
+		})
+	}
 }
