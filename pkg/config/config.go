@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -15,14 +16,24 @@ import (
 	"github.com/leaktk/leaktk/pkg/version"
 )
 
-// GitConfigGlobalOverride helps normalize things in the scanner
-// it is a variable here so other code can check if it's been set
-const GitConfigGlobalOverride = "/dev/null"
+// GitConfigGlobalOverride sets the global Git config for scans.
+var GitConfigGlobalOverride string
+
 const systemConfigDir = "/etc/leaktk"
 
 var userConfigDir = filepath.Join(xdg.ConfigHome, "leaktk")
 
 func init() {
+	if systemLeaktkGitConfig := filepath.Join(systemConfigDir, "gitconfig"); fs.FileExists(systemLeaktkGitConfig) {
+		GitConfigGlobalOverride = systemLeaktkGitConfig
+	} else if userLeaktkGitConfig := filepath.Join(userConfigDir, "gitconfig"); fs.FileExists(userLeaktkGitConfig) {
+		GitConfigGlobalOverride = userLeaktkGitConfig
+	} else if runtime.GOOS == "windows" {
+		GitConfigGlobalOverride = "NUL"
+	} else {
+		GitConfigGlobalOverride = "/dev/null"
+	}
+
 	// The environment variables for the scan environment
 	env := map[string]string{
 		"GIT_CONFIG_GLOBAL":      GitConfigGlobalOverride,

@@ -10,10 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
-
-	blconfig "github.com/betterleaks/betterleaks/config"
 
 	"github.com/leaktk/leaktk/internal/betterleaks"
 	"github.com/leaktk/leaktk/internal/fs"
@@ -27,7 +26,7 @@ type Patterns struct {
 	client             *http.Client
 	config             *config.Patterns
 	gitleaksConfigHash [32]byte
-	gitleaksConfig     *blconfig.Config
+	gitleaksConfig     *betterleaks.Config
 	mutex              sync.Mutex
 }
 
@@ -41,8 +40,13 @@ func NewPatterns(cfg *config.Patterns, client *http.Client) *Patterns {
 
 func (p *Patterns) fetchGitleaksConfig(ctx context.Context) (string, error) {
 	logger.Info("fetching gitleaks patterns")
+	version := p.config.Gitleaks.Version
+	if version == "" || version == "." || version == ".." || strings.ContainsAny(version, `/\`) {
+		return "", fmt.Errorf("invalid gitleaks pattern version: %q", version)
+	}
+
 	patternURL, err := url.JoinPath(
-		p.config.Server.URL, "patterns", "gitleaks", p.config.Gitleaks.Version,
+		p.config.Server.URL, "patterns", "gitleaks", url.PathEscape(version),
 	)
 
 	logger.Debug("patterns url: url=%q", patternURL)
@@ -107,8 +111,8 @@ func (p *Patterns) Refresh(ctx context.Context) error {
 	return p.refreshGitleaks(ctx)
 }
 
-func (p *Patterns) parseGitleaksConfig(rawConfig string) (*blconfig.Config, error) {
-	c, err := betterleaks.ParseConfig(rawConfig)
+func (p *Patterns) parseGitleaksConfig(rawConfig string) (*betterleaks.Config, error) {
+	c, err := betterleaks.ParseConfig([]byte(rawConfig))
 
 	if err != nil {
 		return p.gitleaksConfig, err
@@ -193,7 +197,7 @@ func (p *Patterns) refreshGitleaks(ctx context.Context) error {
 }
 
 // Gitleaks returns a Gitleaks config object if it's able to
-func (p *Patterns) Gitleaks(ctx context.Context) (*blconfig.Config, error) {
+func (p *Patterns) Gitleaks(ctx context.Context) (*betterleaks.Config, error) {
 	// Lock since this updates the value of p.gitleaksConfig on the fly
 	// and updates files on the filesystem
 	p.mutex.Lock()

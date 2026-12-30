@@ -64,11 +64,9 @@ func TestScanner(t *testing.T) {
 			Resource: repoDir,
 		}
 
-		err = os.WriteFile(
-			filepath.Join(repoDir, "oops"),
-			[]byte(`secret="I6gHcCmvOcbOMsLahRnrpTVk7-DUhzqOq9IzS1M7YoDWYkZ8pO9A7jc3Sky2cBEAYBLUpG6YPH7QgjmNry79Jg"`),
-			0600,
-		)
+		path := filepath.Join(repoDir, "oops")
+		content := []byte(`secret="I6gHcCmvOcbOMsLahRnrpTVk7-DUhzqOq9IzS1M7YoDWYkZ8pO9A7jc3Sky2cBEAYBLUpG6YPH7QgjmNry79Jg"`)
+		err = os.WriteFile(path, content, 0600)
 		require.NoError(t, err)
 
 		err = exec.Command("git", "-C", repoDir, "add", "-A").Run() // #nosec:G204
@@ -104,6 +102,26 @@ func TestScanner(t *testing.T) {
 
 		// Now confirm the repo hasn't been deleted
 		assert.DirExists(t, repoDir)
+
+		t.Run("Unstaged", func(t *testing.T) {
+			// Keep the secret in the working tree and stage a clean file.
+			require.NoError(t, os.WriteFile(path, []byte("clean\n"), 0600))
+			require.NoError(t, exec.CommandContext(t.Context(), "git", "-C", repoDir, "add", "oops").Run()) // #nosec G204
+			require.NoError(t, os.WriteFile(path, content, 0600))
+
+			diffScanner := NewScanner(cfg)
+			responses := make(chan *proto.Response, 1)
+			go diffScanner.Recv(func(response *proto.Response) { responses <- response })
+			diffScanner.Send(&proto.Request{
+				ID:       "test-unstaged",
+				Kind:     proto.GitRepoRequestKind,
+				Resource: repoDir,
+				Opts:     proto.Opts{Local: true, Unstaged: true},
+			})
+			response := <-responses
+			require.Nil(t, response.Error)
+			assert.Len(t, response.Results, 1)
+		})
 	})
 
 	t.Run("GitleaksDecode", func(t *testing.T) {
