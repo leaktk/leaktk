@@ -225,7 +225,12 @@ func (s *Scanner) listen() {
 				revisionRange = strings.Join(items, " ")
 			}
 
-			results, err = bl.ScanGit(ctx, request, blScanner, gitRepoInfo.GitDir, bl.GitScanOpts{
+			scanPath := gitRepoInfo.GitDir
+			if !gitRepoInfo.IsBare && (request.Opts.Staged || request.Opts.Unstaged) {
+				scanPath = gitRepoInfo.WorkingTreePath
+			}
+
+			results, err = bl.ScanGit(ctx, request, blScanner, scanPath, bl.GitScanOpts{
 				RevisionRange: revisionRange,
 				Depth:         scanDepth(request.Opts.Depth, s.maxScanDepth),
 				Since:         request.Opts.Since,
