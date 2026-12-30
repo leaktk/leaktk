@@ -115,7 +115,8 @@ exclude_tags = [
 # unless you have a special use case
 # [scanner.patterns.gitleaks]
 # config_path = where to store the config
-# version = which version of the config to fetch
+# Use a nonempty version without slashes or backslashes. Do not use "." or "..".
+# version = "8.27.0"
 
 [scanner.patterns.server]
 # This defines the auth bearer token sent to the server.

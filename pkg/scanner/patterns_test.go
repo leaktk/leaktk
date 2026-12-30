@@ -37,7 +37,7 @@ func TestPatternsFetchGitleaksConfig(t *testing.T) {
 	ctx := context.Background()
 	ts := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "GET", r.Method)
-		assert.Equal(t, "/patterns/gitleaks/x.y.z", r.URL.Path)
+		assert.Equal(t, "/patterns/gitleaks/x.y.z%3Ftest%23tag", r.RequestURI)
 		w.WriteHeader(http.StatusOK)
 		_, err := io.WriteString(w, mockConfig)
 		assert.NoError(t, err)
@@ -48,7 +48,7 @@ func TestPatternsFetchGitleaksConfig(t *testing.T) {
 	t.Run("Success", func(t *testing.T) {
 		cfg := config.DefaultConfig()
 		cfg.Scanner.Patterns.Server.URL = ts.URL
-		cfg.Scanner.Patterns.Gitleaks.Version = "x.y.z"
+		cfg.Scanner.Patterns.Gitleaks.Version = "x.y.z?test#tag"
 
 		client := httpclient.NewClient()
 		p := NewPatterns(&cfg.Scanner.Patterns, client)
@@ -63,7 +63,7 @@ func TestPatternsFetchGitleaksConfig(t *testing.T) {
 
 		cfg := config.DefaultConfig()
 		cfg.Scanner.Patterns.Server.URL = ts.URL
-		cfg.Scanner.Patterns.Gitleaks.Version = "x.y.z"
+		cfg.Scanner.Patterns.Gitleaks.Version = "x.y.z?test#tag"
 		cfg.Scanner.Patterns.Gitleaks.ConfigPath = filepath.Join(tempDir, "gitleaks.toml")
 
 		client := httpclient.NewClient()
@@ -77,6 +77,17 @@ func TestPatternsFetchGitleaksConfig(t *testing.T) {
 		c, err = p.Gitleaks(t.Context())
 		require.NoError(t, err)
 		assert.Len(t, c.Rules, 1)
+	})
+
+	t.Run("InvalidVersion", func(t *testing.T) {
+		cfg := config.DefaultConfig()
+		p := NewPatterns(&cfg.Scanner.Patterns, httpclient.NewClient())
+
+		for _, version := range []string{"", ".", "..", "../other", `..\v1`, "a/b"} {
+			cfg.Scanner.Patterns.Gitleaks.Version = version
+			_, err := p.fetchGitleaksConfig(ctx)
+			require.ErrorContains(t, err, "invalid gitleaks pattern version", "version %q", version)
+		}
 	})
 
 	t.Run("InvalidURL", func(t *testing.T) {
